@@ -28,3 +28,10 @@ scheduler:
     batch-size: 10
     lease-duration: 60s
     fixed-delay: 1000ms
+    execution:
+        core-pool-size: 3
+        max-pool-size: 5
+        queue-capacity: 10
+    retry:
+        initial-delay: 30s
+        max-delay: 5m

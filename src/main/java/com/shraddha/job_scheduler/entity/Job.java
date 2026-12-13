@@ -61,6 +61,9 @@ public class Job {
     @Column(name = "worker_id")
     private UUID workerId;
 
+    @Column(name = "last_error", columnDefinition = "TEXT")
+    private String lastError;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

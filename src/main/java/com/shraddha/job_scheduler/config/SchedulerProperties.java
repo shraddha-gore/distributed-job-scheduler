@@ -15,4 +15,21 @@ public class SchedulerProperties {
     private int batchSize;
     private Duration leaseDuration;
     private Duration fixedDelay;
+    private Execution execution;
+    private Retry retry;
+
+    @Getter
+    @Setter
+    public static class Execution {
+        private int corePoolSize;
+        private int maxPoolSize;
+        private int queueCapacity;
+    }
+
+    @Getter
+    @Setter
+    public static class Retry {
+        private Duration initialDelay = Duration.ofSeconds(30);
+        private Duration maxDelay = Duration.ofMinutes(5);
+    }
 }

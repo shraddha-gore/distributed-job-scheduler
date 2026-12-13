@@ -17,6 +17,7 @@ import java.util.UUID;
 @Slf4j
 public class JobSchedulerService {
     private final JobRepository jobRepository;
+    private final JobExecutionService jobExecutionService;
     private final SchedulerProperties schedulerProperties;
     private final UUID workerId = UUID.randomUUID();
 
@@ -28,6 +29,7 @@ public class JobSchedulerService {
 
         if (!claimedJobs.isEmpty()) {
             log.info("Jobs claimed: {}", claimedJobs.size());
+            jobExecutionService.dispatchJobs(claimedJobs);
         }
     }
 }
