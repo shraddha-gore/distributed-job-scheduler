@@ -21,8 +21,7 @@ spring:
         open-in-view: false
 
     flyway:
-        enabled: true
-        locations: classpath:db/migration
+        enabled: false
 
 scheduler:
     batch-size: 10
