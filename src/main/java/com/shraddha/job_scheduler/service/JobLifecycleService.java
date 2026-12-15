@@ -25,7 +25,7 @@ public class JobLifecycleService {
         if (succeeded) {
             log.info("Job execution completed successfully. Job ID: {}", jobId);
         } else {
-            log.warn("Could not mark job as SUCCEEDED because ownership changed. Job ID: {}", jobId);
+            log.warn("Could not mark job as SUCCEEDED because job state or ownership did not match. Job ID: {}", jobId);
         }
     }
 
@@ -43,7 +43,7 @@ public class JobLifecycleService {
         boolean updated = jobRepository.handleJobFailure(jobId, workerId, fencingToken, nextRunAt, lastError);
 
         if (!updated) {
-            log.warn("Could not update failed job because ownership changed. Job ID: {}", jobId);
+            log.warn("Could not update failed job because job state or ownership did not match. Job ID: {}", jobId);
             return;
         }
 

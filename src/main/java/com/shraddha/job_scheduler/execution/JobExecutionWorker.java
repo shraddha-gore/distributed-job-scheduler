@@ -22,19 +22,26 @@ public class JobExecutionWorker {
         boolean executionStarted = jobRepository.startJobExecution(jobId, workerId, fencingToken, Instant.now());
 
         if (!executionStarted) {
-            log.warn("Job execution could not start because claim is no longer valid. Job ID: {}", jobId);
+            log.warn("Job execution could not start because job state, ownership, lease, or retry eligibility did not match. Job ID: {}", jobId);
             return;
         }
 
-        Job job = jobRepository.findById(jobId).orElseThrow(() -> new IllegalArgumentException("Job not found. Job ID: " + jobId));
+        Job job;
+
+        try {
+            job = jobRepository.findById(jobId).orElseThrow(() -> new IllegalArgumentException("Job not found. Job ID: " + jobId));
+        } catch (Exception exception) {
+            log.error("Failed to load job after execution started. Job ID: {}", jobId, exception);
+            throw exception;
+        }
 
         log.info("Job execution started. Job ID: {}", jobId);
 
-        JobHandler jobHandler = jobHandlerRegistry.getHandler(job.getJobType());
-
         try {
+            JobHandler jobHandler = jobHandlerRegistry.getHandler(job.getJobType());
             jobHandler.execute(job);
         } catch (Exception exception) {
+            log.error("Job execution failed. Job ID: {}", jobId, exception);
             jobLifecycleService.handleJobFailure(jobId, workerId, fencingToken, job.getAttemptCount(), job.getMaxAttempts(), exception);
             return;
         }

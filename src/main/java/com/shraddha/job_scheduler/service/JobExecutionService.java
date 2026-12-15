@@ -35,7 +35,7 @@ public class JobExecutionService {
                     if (released) {
                         log.info("Rejected job successfully released. Job ID: {}", job.getId());
                     } else {
-                        log.warn("Could not release rejected job because ownership changed. Job ID: {}", job.getId());
+                        log.warn("Could not release rejected job because job state or ownership did not match. Job ID: {}", job.getId());
                     }
                 } catch (DataAccessException dataAccessException) {
                     log.error("Failed to release rejected job. Job ID: {}", job.getId(), dataAccessException);
