@@ -6,12 +6,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class JobMapper {
-    public JobResponse toResponse(Job job) {
-        return new JobResponse(job.getId(),
-                job.getJobType(),
-                job.getStatus(),
-                job.getScheduledAt(),
-                job.getCreatedAt());
-
-    }
+  public JobResponse toResponse(Job job) {
+    return new JobResponse(
+        job.getId(), job.getJobType(), job.getStatus(), job.getScheduledAt(), job.getCreatedAt());
+  }
 }

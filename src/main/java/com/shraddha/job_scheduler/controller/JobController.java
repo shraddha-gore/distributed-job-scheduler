@@ -16,12 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/jobs")
 @RequiredArgsConstructor
 public class JobController {
-    private final JobService jobService;
+  private final JobService jobService;
 
-    @PostMapping
-    public ResponseEntity<JobResponse> submitJob(@Valid @RequestBody JobRequest request) {
-        JobResponse response = jobService.submitJob(request);
+  @PostMapping
+  public ResponseEntity<JobResponse> submitJob(@Valid @RequestBody JobRequest request) {
+    JobResponse response = jobService.submitJob(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
+    return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  }
 }

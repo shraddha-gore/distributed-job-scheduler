@@ -8,13 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class EmailJobHandler implements JobHandler {
-    @Override
-    public JobType getJobType() {
-        return JobType.SEND_EMAIL;
-    }
+  @Override
+  public JobType getJobType() {
+    return JobType.SEND_EMAIL;
+  }
 
-    @Override
-    public void execute(Job job) {
-        log.info("Email job execution started. Job ID: {}", job.getId());
-    }
+  @Override
+  public void execute(Job job) {
+    log.info("Email job execution started. Job ID: {}", job.getId());
+  }
 }

@@ -8,13 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class ReportJobHandler implements JobHandler {
-    @Override
-    public JobType getJobType() {
-        return JobType.GENERATE_REPORT;
-    }
+  @Override
+  public JobType getJobType() {
+    return JobType.GENERATE_REPORT;
+  }
 
-    @Override
-    public void execute(Job job) {
-        log.info("Report job execution started. Job ID: {}", job.getId());
-    }
+  @Override
+  public void execute(Job job) {
+    log.info("Report job execution started. Job ID: {}", job.getId());
+  }
 }
