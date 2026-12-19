@@ -3,7 +3,6 @@ package com.shraddha.job_scheduler.service;
 import com.shraddha.job_scheduler.config.SchedulerProperties;
 import com.shraddha.job_scheduler.entity.Job;
 import com.shraddha.job_scheduler.repository.JobRepository;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +21,9 @@ public class JobSchedulerService {
 
   @Scheduled(fixedDelayString = "${scheduler.fixed-delay}")
   public void pollAndClaimJobs() {
-    Instant now = Instant.now();
-    Instant leaseExpiresAt = now.plus(schedulerProperties.getLeaseDuration());
     List<Job> claimedJobs =
         jobRepository.claimDueJobs(
-            workerId, now, leaseExpiresAt, schedulerProperties.getBatchSize());
+            workerId, schedulerProperties.getLeaseDuration(), schedulerProperties.getBatchSize());
 
     if (!claimedJobs.isEmpty()) {
       log.info("Jobs claimed: {}", claimedJobs.size());

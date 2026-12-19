@@ -56,6 +56,9 @@ public class Job {
   @Column(name = "attempt_count", nullable = false)
   private int attemptCount = 0;
 
+  @Column(name = "claim_attempt_count", nullable = false)
+  private int claimAttemptCount = 0;
+
   @Column(name = "max_attempts", nullable = false)
   private int maxAttempts = 3;
 

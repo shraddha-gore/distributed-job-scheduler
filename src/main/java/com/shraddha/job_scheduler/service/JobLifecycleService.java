@@ -1,12 +1,18 @@
 package com.shraddha.job_scheduler.service;
 
+import com.shraddha.job_scheduler.config.SchedulerProperties;
+import com.shraddha.job_scheduler.execution.ActiveJobRegistry;
+import com.shraddha.job_scheduler.execution.ActiveJobRegistry.ActiveJob;
 import com.shraddha.job_scheduler.execution.RetryDelayCalculator;
 import com.shraddha.job_scheduler.repository.JobRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +23,38 @@ public class JobLifecycleService {
 
   private final JobRepository jobRepository;
   private final RetryDelayCalculator retryDelayCalculator;
+  private final ActiveJobRegistry activeJobRegistry;
+  private final SchedulerProperties schedulerProperties;
+
+  @Scheduled(fixedDelayString = "${scheduler.heartbeat.interval}")
+  public void renewActiveJobLeases() {
+    List<ActiveJob> activeJobs = activeJobRegistry.getActiveJobs();
+
+    if (activeJobs.isEmpty()) {
+      return;
+    }
+
+    Duration leaseDuration = schedulerProperties.getLeaseDuration();
+
+    for (ActiveJob activeJob : activeJobs) {
+      UUID jobId = activeJob.jobId();
+      UUID workerId = activeJob.workerId();
+      long fencingToken = activeJob.fencingToken();
+
+      try {
+        boolean renewed = jobRepository.renewJobLease(jobId, workerId, fencingToken, leaseDuration);
+
+        if (!renewed) {
+          activeJobRegistry.unregisterIfMatching(jobId, workerId, fencingToken);
+          log.warn(
+              "Could not renew job lease because job state or ownership did not match. Job ID: {}",
+              jobId);
+        }
+      } catch (DataAccessException exception) {
+        log.error("Database error while renewing job lease. Job ID: {}", jobId, exception);
+      }
+    }
+  }
 
   public void markJobAsSucceeded(UUID jobId, UUID workerId, long fencingToken) {
     boolean succeeded = jobRepository.markJobAsSucceeded(jobId, workerId, fencingToken);

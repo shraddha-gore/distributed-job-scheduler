@@ -28,6 +28,10 @@ public class SchedulerProperties {
 
   @Valid @NotNull private Retry retry = new Retry();
 
+  @Valid @NotNull private Heartbeat heartbeat = new Heartbeat();
+
+  @Valid @NotNull private Recovery recovery = new Recovery();
+
   @AssertTrue(message = "Lease duration must be at least 1 second")
   public boolean isLeaseDurationValid() {
     return leaseDuration != null && leaseDuration.compareTo(Duration.ofSeconds(1)) >= 0;
@@ -76,6 +80,31 @@ public class SchedulerProperties {
           && maxDelay != null
           && maxDelay.compareTo(initialDelay) >= 0
           && maxDelay.toMillis() < Long.MAX_VALUE;
+    }
+  }
+
+  @Getter
+  @Setter
+  public static class Heartbeat {
+    @NotNull private Duration interval = Duration.ofSeconds(20);
+
+    @AssertTrue(message = "Heartbeat interval must be at least 1 millisecond")
+    public boolean isIntervalValid() {
+      return interval != null && interval.compareTo(Duration.ofMillis(1)) >= 0;
+    }
+  }
+
+  @Getter
+  @Setter
+  public static class Recovery {
+    @NotNull private Duration interval = Duration.ofSeconds(5);
+
+    @Min(value = 1, message = "Recovery batch size must be greater than 0")
+    private int batchSize = 10;
+
+    @AssertTrue(message = "Recovery interval must be at least 1 millisecond")
+    public boolean isIntervalValid() {
+      return interval != null && interval.compareTo(Duration.ofMillis(1)) >= 0;
     }
   }
 }

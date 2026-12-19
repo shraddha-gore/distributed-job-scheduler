@@ -16,6 +16,7 @@ public class JobExecutionWorker {
   private final JobRepository jobRepository;
   private final JobHandlerRegistry jobHandlerRegistry;
   private final JobLifecycleService jobLifecycleService;
+  private final ActiveJobRegistry activeJobRegistry;
 
   public void executeJob(UUID jobId, UUID workerId, long fencingToken) {
     boolean executionStarted =
@@ -28,30 +29,36 @@ public class JobExecutionWorker {
       return;
     }
 
-    Job job;
+    activeJobRegistry.register(jobId, workerId, fencingToken);
 
     try {
-      job =
-          jobRepository
-              .findById(jobId)
-              .orElseThrow(() -> new IllegalArgumentException("Job not found. Job ID: " + jobId));
-    } catch (Exception exception) {
-      log.error("Failed to load job after execution started. Job ID: {}", jobId, exception);
-      throw exception;
+      Job job;
+
+      try {
+        job =
+            jobRepository
+                .findById(jobId)
+                .orElseThrow(() -> new IllegalArgumentException("Job not found. Job ID: " + jobId));
+      } catch (Exception exception) {
+        log.error("Failed to load job after execution started. Job ID: {}", jobId, exception);
+        throw exception;
+      }
+
+      log.info("Job execution started. Job ID: {}", jobId);
+
+      try {
+        JobHandler jobHandler = jobHandlerRegistry.getHandler(job.getJobType());
+        jobHandler.execute(job);
+      } catch (Exception exception) {
+        log.error("Job execution failed. Job ID: {}", jobId, exception);
+        jobLifecycleService.handleJobFailure(
+            jobId, workerId, fencingToken, job.getAttemptCount(), job.getMaxAttempts(), exception);
+        return;
+      }
+
+      jobLifecycleService.markJobAsSucceeded(jobId, workerId, fencingToken);
+    } finally {
+      activeJobRegistry.unregisterIfMatching(jobId, workerId, fencingToken);
     }
-
-    log.info("Job execution started. Job ID: {}", jobId);
-
-    try {
-      JobHandler jobHandler = jobHandlerRegistry.getHandler(job.getJobType());
-      jobHandler.execute(job);
-    } catch (Exception exception) {
-      log.error("Job execution failed. Job ID: {}", jobId, exception);
-      jobLifecycleService.handleJobFailure(
-          jobId, workerId, fencingToken, job.getAttemptCount(), job.getMaxAttempts(), exception);
-      return;
-    }
-
-    jobLifecycleService.markJobAsSucceeded(jobId, workerId, fencingToken);
   }
 }

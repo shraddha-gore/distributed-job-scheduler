@@ -34,3 +34,8 @@ scheduler:
     retry:
         initial-delay: 30s
         max-delay: 5m
+    heartbeat:
+        interval: 20s
+    recovery:
+        interval: 5s
+        batch-size: 10
