@@ -15,6 +15,12 @@ public interface JobLifecycleRepository {
 
   boolean renewJobLease(UUID jobId, UUID workerId, long fencingToken, Duration leaseDuration);
 
+  List<Job> findExpiredJobsForRecovery(int batchSize);
+
+  boolean recoverExpiredClaimedJob(UUID jobId);
+
+  boolean recoverExpiredRunningJob(UUID jobId, Duration retryDelay);
+
   boolean markJobAsSucceeded(UUID jobId, UUID workerId, long fencingToken);
 
   boolean handleJobFailure(

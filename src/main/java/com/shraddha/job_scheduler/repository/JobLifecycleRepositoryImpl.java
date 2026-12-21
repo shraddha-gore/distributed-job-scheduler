@@ -76,6 +76,47 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
           AND fencing_token = :fencingToken
           AND lease_expires_at > statement_timestamp()
       """;
+  private static final String FIND_EXPIRED_JOBS_FOR_RECOVERY_SQL =
+      """
+      SELECT *
+      FROM jobs
+      WHERE status IN ('CLAIMED', 'RUNNING')
+        AND lease_expires_at <= statement_timestamp()
+      ORDER BY lease_expires_at ASC, id ASC
+      LIMIT :batchSize
+      FOR UPDATE SKIP LOCKED
+      """;
+  private static final String RECOVER_EXPIRED_CLAIMED_JOB_SQL =
+      """
+      UPDATE jobs
+      SET status = 'PENDING',
+          worker_id = NULL,
+          lease_expires_at = NULL,
+          last_heartbeat_at = NULL,
+          updated_at = statement_timestamp()
+      WHERE id = :jobId
+          AND status = 'CLAIMED'
+          AND lease_expires_at <= statement_timestamp()
+      """;
+  private static final String RECOVER_EXPIRED_RUNNING_JOB_SQL =
+      """
+      UPDATE jobs
+      SET status = CASE
+          WHEN attempt_count < max_attempts THEN 'PENDING'
+          ELSE 'FAILED'
+          END,
+          next_run_at = CASE
+          WHEN attempt_count < max_attempts THEN statement_timestamp() + (:retryDelayMillis * INTERVAL '1 millisecond')
+          ELSE next_run_at
+          END,
+          worker_id = NULL,
+          lease_expires_at = NULL,
+          last_heartbeat_at = NULL,
+          updated_at = statement_timestamp()
+      WHERE id = :jobId
+          AND status = 'RUNNING'
+          AND lease_expires_at <= statement_timestamp()
+      """;
   private static final String MARK_JOB_AS_SUCCEEDED_SQL =
       """
       UPDATE jobs
@@ -93,15 +134,15 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
       SET status = CASE
           WHEN attempt_count < max_attempts THEN 'PENDING'
           ELSE 'FAILED'
-      END,
-      next_run_at = CASE
+          END,
+          next_run_at = CASE
           WHEN attempt_count < max_attempts THEN :nextRunAt
           ELSE next_run_at
-      END,
-      last_error = :lastError,
-      worker_id = NULL,
-      lease_expires_at = NULL,
-      last_heartbeat_at = NULL
+          END,
+          last_error = :lastError,
+          worker_id = NULL,
+          lease_expires_at = NULL,
+          last_heartbeat_at = NULL
       WHERE id = :jobId
           AND status = 'RUNNING'
           AND worker_id = :workerId
@@ -163,6 +204,43 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
     query.setParameter("jobId", jobId);
     query.setParameter("workerId", workerId);
     query.setParameter("fencingToken", fencingToken);
+
+    int updatedRows = query.executeUpdate();
+
+    return updatedRows == 1;
+  }
+
+  @Override
+  @Transactional
+  public List<Job> findExpiredJobsForRecovery(int batchSize) {
+    Query query = entityManager.createNativeQuery(FIND_EXPIRED_JOBS_FOR_RECOVERY_SQL, Job.class);
+
+    query.setParameter("batchSize", batchSize);
+
+    return (List<Job>) query.getResultList();
+  }
+
+  @Override
+  @Transactional
+  public boolean recoverExpiredClaimedJob(UUID jobId) {
+    Query query = entityManager.createNativeQuery(RECOVER_EXPIRED_CLAIMED_JOB_SQL);
+
+    query.setParameter("jobId", jobId);
+
+    int updatedRows = query.executeUpdate();
+
+    return updatedRows == 1;
+  }
+
+  @Override
+  @Transactional
+  public boolean recoverExpiredRunningJob(UUID jobId, Duration retryDelay) {
+    long retryDelayMillis = retryDelay.toMillis();
+
+    Query query = entityManager.createNativeQuery(RECOVER_EXPIRED_RUNNING_JOB_SQL);
+
+    query.setParameter("retryDelayMillis", retryDelayMillis);
+    query.setParameter("jobId", jobId);
 
     int updatedRows = query.executeUpdate();
 
