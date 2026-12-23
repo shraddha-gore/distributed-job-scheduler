@@ -4,7 +4,6 @@ import com.shraddha.job_scheduler.entity.Job;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -47,22 +46,26 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
       UPDATE jobs
       SET status = 'PENDING',
           worker_id = NULL,
-          lease_expires_at = NULL
+          lease_expires_at = NULL,
+          last_heartbeat_at = NULL,
+          updated_at = statement_timestamp()
       WHERE id = :jobId
           AND status = 'CLAIMED'
           AND worker_id = :workerId
           AND fencing_token = :fencingToken
+          AND lease_expires_at > statement_timestamp()
       """;
   private static final String START_JOB_EXECUTION_SQL =
       """
       UPDATE jobs
       SET status = 'RUNNING',
-          attempt_count = attempt_count + 1
+          attempt_count = attempt_count + 1,
+          updated_at = statement_timestamp()
       WHERE id = :jobId
           AND status = 'CLAIMED'
           AND worker_id = :workerId
           AND fencing_token = :fencingToken
-          AND lease_expires_at > :now
+          AND lease_expires_at > statement_timestamp()
           AND attempt_count < max_attempts
       """;
   private static final String RENEW_JOB_LEASE_SQL =
@@ -122,11 +125,14 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
       UPDATE jobs
       SET status = 'SUCCEEDED',
           worker_id = NULL,
-          lease_expires_at = NULL
+          lease_expires_at = NULL,
+          last_heartbeat_at = NULL,
+          updated_at = statement_timestamp()
       WHERE id = :jobId
           AND status = 'RUNNING'
           AND worker_id = :workerId
           AND fencing_token = :fencingToken
+          AND lease_expires_at > statement_timestamp()
       """;
   private static final String HANDLE_JOB_FAILURE_SQL =
       """
@@ -136,17 +142,19 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
           ELSE 'FAILED'
           END,
           next_run_at = CASE
-          WHEN attempt_count < max_attempts THEN :nextRunAt
+          WHEN attempt_count < max_attempts THEN statement_timestamp() + (:retryDelayMillis * INTERVAL '1 millisecond')
           ELSE next_run_at
           END,
           last_error = :lastError,
           worker_id = NULL,
           lease_expires_at = NULL,
-          last_heartbeat_at = NULL
+          last_heartbeat_at = NULL,
+          updated_at = statement_timestamp()
       WHERE id = :jobId
           AND status = 'RUNNING'
           AND worker_id = :workerId
           AND fencing_token = :fencingToken
+          AND lease_expires_at > statement_timestamp()
       """;
 
   @Override
@@ -179,13 +187,12 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
 
   @Override
   @Transactional
-  public boolean startJobExecution(UUID jobId, UUID workerId, long fencingToken, Instant now) {
+  public boolean startJobExecution(UUID jobId, UUID workerId, long fencingToken) {
     Query query = entityManager.createNativeQuery(START_JOB_EXECUTION_SQL);
 
     query.setParameter("jobId", jobId);
     query.setParameter("workerId", workerId);
     query.setParameter("fencingToken", fencingToken);
-    query.setParameter("now", now);
 
     int updatedRows = query.executeUpdate();
 
@@ -264,10 +271,12 @@ public class JobLifecycleRepositoryImpl implements JobLifecycleRepository {
   @Override
   @Transactional
   public boolean handleJobFailure(
-      UUID jobId, UUID workerId, long fencingToken, Instant nextRunAt, String lastError) {
+      UUID jobId, UUID workerId, long fencingToken, Duration retryDelay, String lastError) {
+    long retryDelayMillis = retryDelay.toMillis();
+
     Query query = entityManager.createNativeQuery(HANDLE_JOB_FAILURE_SQL);
 
-    query.setParameter("nextRunAt", nextRunAt);
+    query.setParameter("retryDelayMillis", retryDelayMillis);
     query.setParameter("lastError", lastError);
     query.setParameter("jobId", jobId);
     query.setParameter("workerId", workerId);

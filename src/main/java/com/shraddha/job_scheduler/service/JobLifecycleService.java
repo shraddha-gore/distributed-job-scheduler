@@ -8,7 +8,6 @@ import com.shraddha.job_scheduler.execution.ActiveJobRegistry.ActiveJob;
 import com.shraddha.job_scheduler.execution.RetryDelayCalculator;
 import com.shraddha.job_scheduler.repository.JobRepository;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -129,17 +128,16 @@ public class JobLifecycleService {
       int maxAttempts,
       Exception exception) {
     boolean retryAvailable = attemptCount < maxAttempts;
-    Instant nextRunAt = null;
+    Duration retryDelay = Duration.ZERO;
 
     if (retryAvailable) {
-      Duration retryDelay = retryDelayCalculator.calculateDelay(attemptCount);
-      nextRunAt = Instant.now().plus(retryDelay);
+      retryDelay = retryDelayCalculator.calculateDelay(attemptCount);
     }
 
     String lastError = buildLastError(exception);
 
     boolean updated =
-        jobRepository.handleJobFailure(jobId, workerId, fencingToken, nextRunAt, lastError);
+        jobRepository.handleJobFailure(jobId, workerId, fencingToken, retryDelay, lastError);
 
     if (!updated) {
       log.warn(
@@ -150,10 +148,9 @@ public class JobLifecycleService {
 
     if (retryAvailable) {
       log.warn(
-          "Job execution failed and will be retried. Job ID: {}, attempt: {}, next run at: {}",
+          "Job execution failed and will be retried. Job ID: {}, attempt: {}",
           jobId,
           attemptCount,
-          nextRunAt,
           exception);
     } else {
       log.error(

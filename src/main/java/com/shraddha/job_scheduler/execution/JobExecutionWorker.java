@@ -3,7 +3,6 @@ package com.shraddha.job_scheduler.execution;
 import com.shraddha.job_scheduler.entity.Job;
 import com.shraddha.job_scheduler.repository.JobRepository;
 import com.shraddha.job_scheduler.service.JobLifecycleService;
-import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,8 +18,7 @@ public class JobExecutionWorker {
   private final ActiveJobRegistry activeJobRegistry;
 
   public void executeJob(UUID jobId, UUID workerId, long fencingToken) {
-    boolean executionStarted =
-        jobRepository.startJobExecution(jobId, workerId, fencingToken, Instant.now());
+    boolean executionStarted = jobRepository.startJobExecution(jobId, workerId, fencingToken);
 
     if (!executionStarted) {
       log.warn(
