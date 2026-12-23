@@ -17,7 +17,21 @@ public class ActiveJobRegistry {
   }
 
   public void register(UUID jobId, UUID workerId, long fencingToken) {
-    activeJobs.put(jobId, new ActiveJob(jobId, workerId, fencingToken));
+    ActiveJob incomingJob = new ActiveJob(jobId, workerId, fencingToken);
+
+    activeJobs.compute(
+        jobId,
+        (existingJobId, existingJob) -> {
+          if (existingJob == null) {
+            return incomingJob;
+          }
+
+          if (incomingJob.fencingToken() > existingJob.fencingToken()) {
+            return incomingJob;
+          }
+
+          return existingJob;
+        });
   }
 
   public void unregister(UUID jobId) {

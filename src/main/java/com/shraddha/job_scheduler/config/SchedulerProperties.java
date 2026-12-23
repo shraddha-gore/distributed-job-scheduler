@@ -26,6 +26,8 @@ public class SchedulerProperties {
 
   @Valid @NotNull private Execution execution;
 
+  @Valid @NotNull private Scheduling scheduling = new Scheduling();
+
   @Valid @NotNull private Retry retry = new Retry();
 
   @Valid @NotNull private Heartbeat heartbeat = new Heartbeat();
@@ -58,6 +60,13 @@ public class SchedulerProperties {
     public boolean isPoolSizeValid() {
       return maxPoolSize >= corePoolSize;
     }
+  }
+
+  @Getter
+  @Setter
+  public static class Scheduling {
+    @Min(value = 1, message = "Scheduling pool size must be greater than 0")
+    private int poolSize = 3;
   }
 
   @Getter
